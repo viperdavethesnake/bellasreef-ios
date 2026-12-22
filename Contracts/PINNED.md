@@ -6,17 +6,14 @@ reviewable diff rather than something that shifts under the app.
 
 | | |
 |---|---|
-| Backend commit | `dd31e22` (main after PR #110, the contract change: `host` stream frame) |
-| CI run | [`37099183914`](https://github.com/viperdavethesnake/bellas-reef/actions/runs/37099183914) (`client-contracts` artifact) |
-| Pinned on | 2026-10-02 |
+| Backend commit | `6051a29` (main after PR #111: contracts 5.0.0, version only) |
+| CI run | [`51110123453`](https://github.com/viperdavethesnake/bellas-reef/actions/runs/51110123453) (`client-contracts` artifact) |
+| Pinned on | 2026-12-22 |
 | OpenAPI | 3.1.0, 29 paths |
-| Contracts version | 4.5.0 |
+| Contracts version | 5.0.0 |
 | Frame schema | v1 |
 
-Pinned from main this time, off the run for the squash-merge commit itself.
-The 4.3.0 pin before it came from a PR's own run — byte-identical to what the
-merge produces, and taken early so two repos' work did not serialise — which
-is the exception, not the habit.
+Pinned from main, off the run for the squash-merge commit itself.
 
 ## Refreshing
 
@@ -208,3 +205,21 @@ the `ExportFilename.build` fallback is still live. The two wrapper tests that
 cover this — the hub's own name is used, and a missing header falls back —
 were written against the transport, not the middleware, so they pass unchanged
 on either mechanism. That is what let this be a re-pin rather than a repair.
+
+## What 4.5.0 → 5.0.0 changed
+
+Nothing on the wire. 5.0.0 is the MAJOR that backend #98 owed: it re-typed
+`AuditEvent.subject` from `str` to `str | None` under a MINOR, and that
+change reached this repo with the 4.4.0 pin (see above). Ruled 2026-09-04
+that the next contracts change would ship as 5.0.0; 4.5.0 was that change and
+went out as MINOR, so backend #111 carries the number as a version-only
+release.
+
+`openapi.json` differs from 4.5.0 in `info.version` only, and
+`stream-frames.schema.json` is unchanged. The generated client is
+byte-for-byte the same and no fixture moved. The one place the app reads the
+contracts version for behaviour is `TankMonitor.sendsHostFrames`, which
+compares major and minor as a tuple against (4, 5), so 5.0.0 still reads as
+"sends host frames"; `HubReportingTests.versionGate` already covers the
+`"5.0.0"` case. Pinned so the number the app shows is the number the hub
+serves.
