@@ -238,7 +238,9 @@ struct SystemView: View {
 
     private var hubStatusSummary: String {
         guard let status = shownHubStatus else { return hubStatusLoaded ? "—" : "…" }
-        let temp = HubStatusFormat.temperatureLine(tempC: status.tempC)
+        let temp = HubStatusFormat.temperatureLine(
+                            tempC: status.tempC, unit: preferences.temperatureUnit
+                        )
         return "\(temp) · load \(String(format: "%.2f", status.load1m))"
     }
 
@@ -474,7 +476,9 @@ struct SystemView: View {
             if let status = shownHubStatus {
                 Section {
                     LabeledContent("Temperature") {
-                        Text(HubStatusFormat.temperatureLine(tempC: status.tempC))
+                        Text(HubStatusFormat.temperatureLine(
+                            tempC: status.tempC, unit: preferences.temperatureUnit
+                        ))
                             .font(Theme.value)
                             .foregroundStyle(Theme.primaryText)
                     }
