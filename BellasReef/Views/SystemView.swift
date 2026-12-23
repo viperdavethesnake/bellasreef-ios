@@ -19,6 +19,8 @@ struct SystemView: View {
     @State private var revoking: Components.Schemas.Client?
     @State private var revokeProblem: String?
     @State private var signOutProblem: String?
+    /// The address being edited, when the Hub address sheet is up.
+    @State private var changingAddress: Hub?
     /// The hub's own name, from `/info`. Authoritative regardless of how this
     /// device found the hub — Bonjour, a typed address, or a restored pairing.
     @State private var hubName: String?
@@ -52,6 +54,11 @@ struct SystemView: View {
     @State private var renameText = ""
     @State private var unadoptProblem: String?
 
+    private var hubAddress: URL? {
+        if case let .paired(hub) = model.phase { return hub.baseURL }
+        return nil
+    }
+
     var body: some View {
         @Bindable var preferences = preferences
 
@@ -76,7 +83,24 @@ struct SystemView: View {
                         }
                     }
                     if case let .paired(hub) = model.phase {
-                        LabeledContent("Address", value: hub.baseURL.absoluteString)
+                        // Tappable: the one place a paired app can be given
+                        // the hub's new address when Bonjour cannot follow it
+                        // (another subnet, a VLAN, a VPN). It used to take a
+                        // sign-out to reach an address field.
+                        Button {
+                            changingAddress = hub
+                        } label: {
+                            LabeledContent("Address") {
+                                HStack(spacing: 6) {
+                                    Text(hub.baseURL.absoluteString)
+                                    Image(systemName: "pencil")
+                                        .font(.footnote)
+                                        .accessibilityHidden(true)
+                                }
+                            }
+                        }
+                        .tint(Theme.primaryText)
+                        .accessibilityHint("Change the hub's address")
                     }
                 }
 
@@ -162,13 +186,19 @@ struct SystemView: View {
             // Inline titles blurred over content that scrolled under them (UX
             // review B2). The soft edge effect is the system's answer.
             .scrollEdgeEffectStyle(.soft, for: .top)
-            .task { await loadEverything() }
+            // Keyed on the address: after it changes (the sheet below, or a
+            // rediscovery) everything on this tab was fetched from the old
+            // one, and at the old one it mostly failed.
+            .task(id: hubAddress) { await loadEverything() }
             // The list is otherwise a snapshot from whenever this tab last
             // appeared, and the hub changes under it — another device pairs, a
             // client is revoked from the CLI — with nothing pushed to say so.
             .refreshable { await loadEverything() }
             // Sheets stay on the root: they present over the whole stack, from
             // whichever leaf asked. Dialogs live on the leaf that owns them.
+            .sheet(item: $changingAddress) { hub in
+                HubAddressSheet(current: hub)
+            }
             .sheet(isPresented: $addingDevice) {
                 AddDeviceView(onApproved: { Task { await loadClients() } })
             }
@@ -208,7 +238,9 @@ struct SystemView: View {
 
     private var hubStatusSummary: String {
         guard let status = shownHubStatus else { return hubStatusLoaded ? "—" : "…" }
-        let temp = HubStatusFormat.temperatureLine(tempC: status.tempC)
+        let temp = HubStatusFormat.temperatureLine(
+                            tempC: status.tempC, unit: preferences.temperatureUnit
+                        )
         return "\(temp) · load \(String(format: "%.2f", status.load1m))"
     }
 
@@ -414,10 +446,12 @@ struct SystemView: View {
                 Section {
                     EmptyView()
                 } footer: {
+                    // No numbering note: channels are shown 0-based, exactly
+                    // as the hub sends them and the board prints them (ruled
+                    // 2026-08-24). The "numbered from 1 here" sentence that
+                    // sat here outlived that ruling by four months.
                     Text("Adopting a channel makes it a device the engine may command. "
-                         + "Controls live on the tab that uses the device. Channels are "
-                         + "numbered from 1 here; boards print them from 0, so channel 1 "
-                         + "is a board's 0.")
+                         + "Controls live on the tab that uses the device.")
                 }
             } else if hardwareFailed {
                 Text("Could not ask the hub what hardware it has.")
@@ -442,7 +476,9 @@ struct SystemView: View {
             if let status = shownHubStatus {
                 Section {
                     LabeledContent("Temperature") {
-                        Text(HubStatusFormat.temperatureLine(tempC: status.tempC))
+                        Text(HubStatusFormat.temperatureLine(
+                            tempC: status.tempC, unit: preferences.temperatureUnit
+                        ))
                             .font(Theme.value)
                             .foregroundStyle(Theme.primaryText)
                     }

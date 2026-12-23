@@ -47,11 +47,19 @@ public enum HubStatusFormat {
         [load1m, load5m, load15m].map { String(format: "%.2f", $0) }.joined(separator: " · ")
     }
 
-    /// "46.3 °C"; nil renders as an em dash — a host with no thermal zone
-    /// reports nothing, and nothing must never look like freezing.
-    public static func temperatureLine(tempC: Double?) -> String {
+    /// "46.3 °C" or "115.3 °F"; nil renders as an em dash — a host with no
+    /// thermal zone reports nothing, and nothing must never look like
+    /// freezing.
+    ///
+    /// In the operator's unit, like every other temperature in the app. It
+    /// was hardcoded Celsius until 2026-12-22, when the System tab showed
+    /// "55.1 °C" two rows above a Units footer promising Fahrenheit.
+    public static func temperatureLine(
+        tempC: Double?, unit: TemperatureUnitPreference, locale: Locale = .current
+    ) -> String {
         guard let tempC else { return "—" }
-        return String(format: "%.1f °C", tempC)
+        let value = TemperatureDisplay.value(celsius: tempC, as: unit, locale: locale)
+        return "\(value) \(TemperatureDisplay.symbol(for: unit, locale: locale))"
     }
 
     /// Coarse on purpose: uptime is a "since when" answer, not a stopwatch.

@@ -342,8 +342,11 @@ struct Empty: View {
             // Distinct from a failure on purpose: an empty store and an
             // unreachable one look identical on a blank chart, and only one of
             // them is worth getting out of bed for.
-            Text("The hub has no telemetry for the last \(range.label). "
-                 + "History starts accumulating once the hub is running.")
+            // Not "once the hub is running": this is shown by a hub that is
+            // running with nothing adopted (coco, 2026-12-22), and that
+            // sentence sent the reader to check the wrong thing.
+            Text("The hub has no readings for the last \(range.label). "
+                 + "History builds up once a sensor is adopted and reporting.")
                 .font(Theme.caption)
                 .foregroundStyle(Theme.secondaryText)
         }

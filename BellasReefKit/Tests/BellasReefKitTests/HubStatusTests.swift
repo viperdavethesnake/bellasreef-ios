@@ -40,8 +40,26 @@ struct HubStatusFormatTests {
 
     @Test("temperature renders tenths; nil is an em dash, never zero")
     func temperature() {
-        #expect(HubStatusFormat.temperatureLine(tempC: 46.3) == "46.3 °C")
-        #expect(HubStatusFormat.temperatureLine(tempC: nil) == "—")
+        let us = Locale(identifier: "en_US")
+        #expect(HubStatusFormat.temperatureLine(tempC: 46.3, unit: .celsius, locale: us) == "46.3 °C")
+        #expect(HubStatusFormat.temperatureLine(tempC: nil, unit: .celsius, locale: us) == "—")
+    }
+
+    @Test("the hub's temperature follows the operator's unit like any other")
+    func temperatureFollowsUnits() {
+        let us = Locale(identifier: "en_US")
+        let de = Locale(identifier: "de_DE")
+        #expect(
+            HubStatusFormat.temperatureLine(tempC: 55.0, unit: .fahrenheit, locale: us) == "131.0 °F"
+        )
+        // Automatic means the region's unit, the same rule the Tank tab uses.
+        #expect(
+            HubStatusFormat.temperatureLine(tempC: 55.0, unit: .automatic, locale: us) == "131.0 °F"
+        )
+        #expect(
+            HubStatusFormat.temperatureLine(tempC: 55.0, unit: .automatic, locale: de) == "55,0 °C"
+        )
+        #expect(HubStatusFormat.temperatureLine(tempC: nil, unit: .fahrenheit, locale: us) == "—")
     }
 
     @Test("uptime picks its unit by scale")

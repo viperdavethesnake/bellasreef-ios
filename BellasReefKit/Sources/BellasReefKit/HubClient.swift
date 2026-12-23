@@ -1069,6 +1069,81 @@ public actor HubClient {
         }
     }
 
+    // MARK: Probing an address
+
+    /// What a typed address turned out to be.
+    public enum AddressProbe: Equatable, Sendable {
+        /// Our hub: it minted a token for this device's credential.
+        case accepted
+        /// A hub, but not one that knows this device.
+        case refused
+        /// Nothing answered.
+        case unreachable
+        /// Something answered that is not a Bella's Reef hub.
+        case notAHub
+
+        /// The sentence for the sheet, or nil when there is nothing to say.
+        ///
+        /// Names the address that was tried: after an eight-second wait the
+        /// first question is "did I type it right", and the field may already
+        /// have been edited again by the time the answer lands.
+        public func problem(at address: String) -> String? {
+            switch self {
+            case .accepted: nil
+            case .refused: "The hub at \(address) does not know this device."
+            case .unreachable: "Nothing answered at \(address)."
+            case .notAHub: "Something answered at \(address), but it is not a Bella's Reef hub."
+            }
+        }
+    }
+
+    /// Ask this client's address whether it is the hub this device is paired
+    /// with, without any of the consequences `accessTokenNow()` attaches to
+    /// the answer.
+    ///
+    /// For an address the operator typed (2026-12-22: the hub moved to a
+    /// subnet Bonjour cannot follow it to). `mintFresh` treats a 401 as proof
+    /// the pairing is dead: it clears the Keychain and fires the rejection
+    /// handler. That is right for the hub we are paired with and ruinous for
+    /// a mistyped address that happens to belong to another hub, so this path
+    /// does neither. `/info` is asked first, so the refresh token is never
+    /// sent to something that is not a hub at all.
+    public func probeAddress() async -> AddressProbe {
+        guard let refresh = try? tokens.load() else { return .refused }
+        do {
+            guard case .ok = try await client.info() else { return .notAHub }
+            switch try await client.mintToken(body: .json(.init(refreshToken: refresh))) {
+            case let .ok(response):
+                let minted = try response.body.json
+                accessToken = minted.accessToken
+                accessExpiry = Date().addingTimeInterval(TimeInterval(minted.expiresIn))
+                return .accepted
+            case .unauthorized:
+                return .refused
+            default:
+                return .notAHub
+            }
+        } catch {
+            return HubRediscovery.isUnreachable(error) ? .unreachable : .notAHub
+        }
+    }
+
+    /// A client for probing a typed address, which gives up after
+    /// `timeout` seconds rather than URLSession's default sixty: an address
+    /// on a routed subnet that nothing answers at does not refuse the
+    /// connection, it just never replies, and the operator is watching a
+    /// spinner. Not for adoption — a real client keeps the default, which
+    /// long reads like history export need.
+    public static func probing(hub: Hub, timeout: TimeInterval = 8) -> HubClient {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = timeout
+        configuration.waitsForConnectivity = false
+        let session = URLSession(configuration: configuration)
+        return HubClient(
+            hub: hub, transport: URLSessionTransport(configuration: .init(session: session))
+        )
+    }
+
     public func store(refreshToken: String) throws {
         try tokens.save(refreshToken, hub: hub.name)
     }

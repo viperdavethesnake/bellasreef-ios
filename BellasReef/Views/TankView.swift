@@ -87,7 +87,12 @@ struct TankView: View {
                              set: { inspecting = $0?.id })) { target in
             SensorDetailSheet(sensorId: target.id, monitor: monitor, catalog: catalog)
         }
-        .task { await catalog.refresh() }
+        // Keyed on the catalog: `AppModel.adopt` builds a new one when the hub
+        // is followed to a new address (rediscovery, or System > Hub >
+        // Address), and an unkeyed task never re-ran for it — the new catalog
+        // sat at `.idle` and the strip read "Waiting for a sensor" on a hub
+        // with nothing adopted (2026-12-22).
+        .task(id: ObjectIdentifier(catalog)) { await catalog.refresh() }
         // REST data does not push, so it goes stale in the background. Coming
         // back to the app is the moment the operator expects it to be current.
         .onChange(of: scenePhase) { _, phase in

@@ -146,6 +146,17 @@ extension StatusStripState {
         }
     }
 
+    /// Whether the strip is the way in to changing the hub's address.
+    ///
+    /// Only when the hub cannot be reached: that is the one state the address
+    /// can be the cause of, and the operator seeing it is looking at this
+    /// strip, not at System > Hub. Ruled 2026-12-22, amending the 2026-09-02
+    /// "no taps" ruling for this state alone — live and stale stay inert.
+    public var offersAddressChange: Bool {
+        if case .unreachable = self { return true }
+        return false
+    }
+
     /// The dot is the live state's whole punctuation; the triangle carries the
     /// other two.
     public var symbolName: String? {
