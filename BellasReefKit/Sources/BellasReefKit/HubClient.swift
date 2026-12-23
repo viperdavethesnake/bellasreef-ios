@@ -1083,12 +1083,16 @@ public actor HubClient {
         case notAHub
 
         /// The sentence for the sheet, or nil when there is nothing to say.
-        public var problem: String? {
+        ///
+        /// Names the address that was tried: after an eight-second wait the
+        /// first question is "did I type it right", and the field may already
+        /// have been edited again by the time the answer lands.
+        public func problem(at address: String) -> String? {
             switch self {
             case .accepted: nil
-            case .refused: "That hub does not know this device."
-            case .unreachable: "Nothing answered at that address."
-            case .notAHub: "Something answered there, but it is not a Bella's Reef hub."
+            case .refused: "The hub at \(address) does not know this device."
+            case .unreachable: "Nothing answered at \(address)."
+            case .notAHub: "Something answered at \(address), but it is not a Bella's Reef hub."
             }
         }
     }

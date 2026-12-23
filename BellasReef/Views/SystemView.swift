@@ -20,7 +20,7 @@ struct SystemView: View {
     @State private var revokeProblem: String?
     @State private var signOutProblem: String?
     /// The address being edited, when the Hub address sheet is up.
-    @State private var changingAddress: AddressEdit?
+    @State private var changingAddress: Hub?
     /// The hub's own name, from `/info`. Authoritative regardless of how this
     /// device found the hub — Bonjour, a typed address, or a restored pairing.
     @State private var hubName: String?
@@ -88,7 +88,7 @@ struct SystemView: View {
                         // (another subnet, a VLAN, a VPN). It used to take a
                         // sign-out to reach an address field.
                         Button {
-                            changingAddress = AddressEdit(url: hub.baseURL)
+                            changingAddress = hub
                         } label: {
                             LabeledContent("Address") {
                                 HStack(spacing: 6) {
@@ -196,8 +196,8 @@ struct SystemView: View {
             .refreshable { await loadEverything() }
             // Sheets stay on the root: they present over the whole stack, from
             // whichever leaf asked. Dialogs live on the leaf that owns them.
-            .sheet(item: $changingAddress) { edit in
-                HubAddressSheet(current: edit.url)
+            .sheet(item: $changingAddress) { hub in
+                HubAddressSheet(current: hub)
             }
             .sheet(isPresented: $addingDevice) {
                 AddDeviceView(onApproved: { Task { await loadClients() } })

@@ -28,6 +28,9 @@ struct MainTabs: View {
     /// Held here rather than left inside the TabView, so the selected tab
     /// survives anything above it being rebuilt.
     @State private var selection: TabID = .tank
+    /// The hub whose address is being changed from the status strip. The
+    /// System tab presents the same sheet from its own Address row.
+    @State private var changingAddress: Hub?
 
     private enum TabID: Hashable { case tank, lighting, history, system }
 
@@ -94,8 +97,14 @@ struct MainTabs: View {
             StatusStripView(
                 monitor: model.monitor,
                 primarySensorId: model.preferences?.primarySensorId,
-                unit: model.preferences?.temperatureUnit ?? .automatic
+                unit: model.preferences?.temperatureUnit ?? .automatic,
+                onChangeAddress: {
+                    if case let .paired(hub) = model.phase { changingAddress = hub }
+                }
             )
+        }
+        .sheet(item: $changingAddress) { hub in
+            HubAddressSheet(current: hub)
         }
         // A Live Activity survives the app being killed, so a relaunch finds
         // banners this process has no handle for. Re-attach before the first

@@ -87,14 +87,62 @@ struct AddressProbeTests {
         #expect(await log.count(of: "mintToken") == 0, "the refresh token went to a stranger")
     }
 
-    @Test("each failure has its own sentence; success has none")
+    @Test("each failure names the address that was tried; success says nothing")
     func sentences() {
-        #expect(HubClient.AddressProbe.accepted.problem == nil)
-        #expect(HubClient.AddressProbe.unreachable.problem == "Nothing answered at that address.")
-        #expect(HubClient.AddressProbe.refused.problem == "That hub does not know this device.")
+        let tried = "192.168.36.168"
+        #expect(HubClient.AddressProbe.accepted.problem(at: tried) == nil)
         #expect(
-            HubClient.AddressProbe.notAHub.problem
-                == "Something answered there, but it is not a Bella's Reef hub."
+            HubClient.AddressProbe.unreachable.problem(at: tried)
+                == "Nothing answered at 192.168.36.168."
         )
+        #expect(
+            HubClient.AddressProbe.refused.problem(at: tried)
+                == "The hub at 192.168.36.168 does not know this device."
+        )
+        #expect(
+            HubClient.AddressProbe.notAHub.problem(at: tried)
+                == "Something answered at 192.168.36.168, but it is not a Bella's Reef hub."
+        )
+    }
+}
+
+@Suite("The address as a person would type it")
+struct EditableAddressTests {
+    private func hub(_ url: String) -> Hub {
+        Hub(name: "hub", baseURL: URL(string: url)!, discovered: false)
+    }
+
+    @Test("the defaults are dropped, anything else is kept", arguments: [
+        ("http://192.168.36.168:8000", "192.168.36.168"),
+        ("http://bellasreef-coco.local:8000", "bellasreef-coco.local"),
+        ("http://192.168.36.168:9000", "192.168.36.168:9000"),
+        ("https://reef.example:8000", "https://reef.example"),
+        ("https://reef.example:8443", "https://reef.example:8443"),
+        ("http://[fe80::1]:8000", "[fe80::1]"),
+    ])
+    func shortForm(url: String, typed: String) {
+        #expect(hub(url).editableAddress == typed)
+    }
+
+    @Test("what the field shows parses back to the same address", arguments: [
+        "http://192.168.36.168:8000", "http://192.168.36.168:9000",
+        "https://reef.example:8443", "http://bellasreef-coco.local:8000",
+    ])
+    func roundTrips(url: String) {
+        let original = hub(url)
+        #expect(Hub.manual(original.editableAddress)?.baseURL == original.baseURL)
+    }
+}
+
+@Suite("The strip as the way in")
+struct StripAddressEntryTests {
+    @Test("only an unreachable hub offers the address change")
+    func onlyUnreachable() {
+        #expect(StatusStripState.unreachable(since: nil).offersAddressChange)
+        #expect(StatusStripState.unreachable(since: Date()).offersAddressChange)
+        #expect(!StatusStripState.live(reading: 25).offersAddressChange)
+        #expect(!StatusStripState.stale(everReported: true).offersAddressChange)
+        #expect(!StatusStripState.stale(everReported: false).offersAddressChange)
+        #expect(!StatusStripState.hidden.offersAddressChange)
     }
 }

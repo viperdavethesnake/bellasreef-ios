@@ -16,20 +16,22 @@ struct HubAddressSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
 
-    let current: URL
+    let current: Hub
     @State private var address: String
     @State private var connecting = false
     @State private var problem: String?
 
-    init(current: URL) {
+    init(current: Hub) {
         self.current = current
-        _address = State(initialValue: current.absoluteString)
+        // The host alone, not the base URL: nobody should have to edit around
+        // "http://" and ":8000" to change the last number of an address.
+        _address = State(initialValue: current.editableAddress)
     }
 
     private var typed: Hub? { Hub.manual(address) }
     private var canConnect: Bool {
         guard let typed else { return false }
-        return !connecting && typed.baseURL != current
+        return !connecting && typed.baseURL != current.baseURL
     }
 
     var body: some View {
@@ -84,8 +86,3 @@ struct HubAddressSheet: View {
     }
 }
 
-/// `URL` is not `Identifiable`, and `.sheet(item:)` wants one.
-struct AddressEdit: Identifiable {
-    let url: URL
-    var id: URL { url }
-}

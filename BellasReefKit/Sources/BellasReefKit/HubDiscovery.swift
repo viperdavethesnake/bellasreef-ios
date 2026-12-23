@@ -20,6 +20,25 @@ public struct Hub: Sendable, Hashable, Identifiable {
         self.discovered = discovered
     }
 
+    /// The address as a person would type it: the host alone when the rest
+    /// is what `manual` would fill in anyway (`http`, port 8000).
+    ///
+    /// For the Hub address field. Pre-filling the whole base URL made the
+    /// operator edit around a scheme and a port to change four digits, and
+    /// `manual(editableAddress)` round-trips to the same URL either way.
+    public var editableAddress: String {
+        guard let components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false),
+              let host = components.host, !host.isEmpty
+        else { return baseURL.absoluteString }
+        // An IPv6 literal must keep its brackets to be typeable.
+        // `URLComponents.host` returns them on current OS releases and did
+        // not always; add them only when they are missing.
+        var text = host.contains(":") && !host.hasPrefix("[") ? "[\(host)]" : host
+        if let port = components.port, port != 8000 { text += ":\(port)" }
+        if let scheme = components.scheme, scheme != "http" { text = "\(scheme)://\(text)" }
+        return text
+    }
+
     /// Parse whatever the operator typed into a usable base URL.
     ///
     /// Accepts `192.168.1.20`, `bellasreef.local`, `host:8000`, and full URLs.

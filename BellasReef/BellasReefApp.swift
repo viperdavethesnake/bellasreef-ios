@@ -169,9 +169,8 @@ final class AppModel {
         guard typed.baseURL != hub.baseURL else { return nil }
         // The hub's own name is kept; `Hub.manual` only knows the host.
         let moved = Hub(name: hub.name, baseURL: typed.baseURL, discovered: false)
-        if let problem = await HubClient.probing(hub: moved).probeAddress().problem {
-            return problem
-        }
+        let outcome = await HubClient.probing(hub: moved).probeAddress()
+        if let problem = outcome.problem(at: moved.editableAddress) { return problem }
         guard case .paired = phase else { return nil }  // still paired after the wait
         HubMemory.remember(moved, clientId: HubMemory.recallClientId())
         adopt(HubClient(hub: moved), hub: moved)
