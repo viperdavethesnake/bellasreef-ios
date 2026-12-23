@@ -115,6 +115,13 @@ final class AppModel {
         notice = nil
         phase = .paired(hub)
         monitor.start()
+        // The catalog's first load belongs to the adoption, not to whichever
+        // tab happens to be on screen. The status strip sits above every tab
+        // and reads this catalog; when the hub was followed to a new address
+        // from the System tab, the Tank tab's own `.task` never ran for the
+        // new catalog and the strip said "Waiting for a sensor" on a hub
+        // with nothing adopted (2026-12-22).
+        Task { await catalog.refresh() }
     }
 
     /// When the last rediscovery ran, so a hub that is simply off for the
@@ -130,8 +137,8 @@ final class AppModel {
     ///
     /// Conservative on purpose: one hub at a new address is followed; among
     /// several, only one whose Bonjour name is ours; otherwise stay — the
-    /// monitor keeps retrying the old address, and the pairing screen is a
-    /// tap away for the operator to point it somewhere by hand.
+    /// monitor keeps retrying the old address, and System > Hub > Address
+    /// (`changeAddress`) is where the operator points it somewhere by hand.
     func rediscover() async {
         guard case let .paired(hub) = phase else { return }
         guard Date().timeIntervalSince(lastRediscovery) > 60 else { return }
@@ -145,6 +152,30 @@ final class AppModel {
         let followed = Hub(name: hub.name, baseURL: moved.baseURL, discovered: true)
         HubMemory.remember(followed, clientId: HubMemory.recallClientId())
         adopt(HubClient(hub: followed), hub: followed)
+    }
+
+    /// The operator typed a new address for the hub (System > Hub > Address).
+    /// Returns the sentence to show, or nil once the app has moved.
+    ///
+    /// The manual half of following a hub; `rediscover()` is the automatic
+    /// one and cannot see past its own subnet. The new address is probed on a
+    /// client of its own, and nothing here changes until that probe is
+    /// accepted — in particular a hub that refuses this device's credential
+    /// must not reach `credentialRejected()`, or a mistyped address would
+    /// unpair the app (see `HubClient.probeAddress`).
+    func changeAddress(to raw: String) async -> String? {
+        guard case let .paired(hub) = phase else { return nil }
+        guard let typed = Hub.manual(raw) else { return "That is not an address." }
+        guard typed.baseURL != hub.baseURL else { return nil }
+        // The hub's own name is kept; `Hub.manual` only knows the host.
+        let moved = Hub(name: hub.name, baseURL: typed.baseURL, discovered: false)
+        if let problem = await HubClient.probing(hub: moved).probeAddress().problem {
+            return problem
+        }
+        guard case .paired = phase else { return nil }  // still paired after the wait
+        HubMemory.remember(moved, clientId: HubMemory.recallClientId())
+        adopt(HubClient(hub: moved), hub: moved)
+        return nil
     }
 
     /// The hub refused this device's credential: revoked, or the hub was

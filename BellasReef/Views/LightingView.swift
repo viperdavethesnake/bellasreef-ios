@@ -103,7 +103,9 @@ struct LightingView: View {
             await catalog.refresh()
             await library.refresh()
         }
-        .task {
+        // Keyed for the same reason as TankView's: a new catalog after the
+        // hub is followed to a new address needs its own first load.
+        .task(id: ObjectIdentifier(catalog)) {
             await catalog.refresh()
             await library.refresh()
         }

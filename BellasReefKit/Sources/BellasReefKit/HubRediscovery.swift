@@ -36,7 +36,8 @@ public enum HubRediscovery {
     /// Bonjour name is our stored name or begins with it ("Bella's Reef on
     /// bellasreef" for a hub we know as "Bella's Reef"); if that is still
     /// ambiguous, stay — switching to the wrong hub is worse than staying
-    /// disconnected from the right one, and the pairing screen is a tap away.
+    /// disconnected from the right one, and the operator can type the
+    /// address under System > Hub > Address.
     public static func choose(candidates: [Hub], current: Hub) -> Hub? {
         let moved = candidates.filter { $0.baseURL != current.baseURL }
         if moved.count == 1 { return moved[0] }
